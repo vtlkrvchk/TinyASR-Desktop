@@ -58,24 +58,10 @@ jobs:
         with:
           arch: x64
 
-      - name: Inspect keyboard hook implementation
+      - name: Patch keyboard handling and paste
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = Get-ChildItem -Path $env:APP_DIR -Recurse -Filter "*.cs"
-          foreach ($file in $files) {
-            $source = Get-Content $file.FullName -Raw
-            if ($source -match "SetWindowsHookEx|UnhookWindowsHookEx|keybd_event|SendInput|GetAsyncKeyState|RegisterHotKey|VK_RCONTROL|VK_CONTROL|WH_KEYBOARD_LL|ControlKey|KeyInterop") {
-              Write-Host "===== $($file.FullName) ====="
-              Write-Host $source
-            }
-          }
-
-      - name: Build native TinyASR and publish application
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Set-Location $env:APP_DIR
           $overlayFile = Join-Path $env:APP_DIR "OverlayWindow.xaml.cs"
           $overlaySource = Get-Content $overlayFile -Raw
           if (-not $overlaySource.Contains("using System.Windows.Controls;")) {
@@ -83,6 +69,13 @@ jobs:
             $overlaySource = $overlaySource.Replace("using System.Windows;", $replacement)
             [IO.File]::WriteAllText($overlayFile, $overlaySource, [System.Text.UTF8Encoding]::new($false))
           }
+          & "$env:GITHUB_WORKSPACE/Patch-KeyboardPaste.ps1" -AppDir $env:APP_DIR
+
+      - name: Build native TinyASR and publish application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:APP_DIR
           ./scripts/Publish-Windows.ps1
           if (-not (Test-Path "./publish/win-x64/TinyASR.Desktop.exe")) {
             throw "TinyASR.Desktop.exe was not created."
