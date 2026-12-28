@@ -20,9 +20,12 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $parts = @(
-            "TinyASR-Desktop-source.tar.gz.b64",
-            "TinyASR-Desktop-source.part2.b64",
-            "TinyASR-Desktop-source.part3.b64"
+            "source-01.b64",
+            "source-02.b64",
+            "source-03.b64",
+            "source-04.b64",
+            "source-05.b64",
+            "source-06.b64"
           )
           foreach ($part in $parts) {
             if (-not (Test-Path "./$part")) { throw "Missing source archive segment: $part" }
