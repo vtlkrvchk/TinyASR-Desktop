@@ -1,4 +1,4 @@
-name: Windows x64 build
+name: Build TinyASR Desktop for Windows
 
 on:
   push:
@@ -15,33 +15,50 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust
+      - name: Extract application source
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "./TinyASR-Desktop-source.zip")) {
+            throw "TinyASR-Desktop-source.zip is missing from the repository root."
+          }
+          Expand-Archive -Path "./TinyASR-Desktop-source.zip" -DestinationPath "./source" -Force
+          $app = "./source/TinyASR-Desktop"
+          if (-not (Test-Path "$app/TinyASR.Desktop.csproj")) {
+            throw "The project file was not found inside the source archive."
+          }
+          "APP_DIR=$((Resolve-Path $app).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: stable
           targets: x86_64-pc-windows-msvc
 
-      - name: Install .NET SDK
+      - name: Set up .NET 8 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
-      - name: Build TinyASR native library
+      - name: Set up MSVC compiler environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build native TinyASR and publish application
         shell: pwsh
         run: |
-          git clone --depth 1 https://github.com/dkaraush/tinyasr.git tinyasr-src
-          cargo build --release --features c-api --manifest-path tinyasr-src/Cargo.toml --target x86_64-pc-windows-msvc
-          New-Item -ItemType Directory -Force native | Out-Null
-          Copy-Item tinyasr-src/target/x86_64-pc-windows-msvc/release/tinyasr.dll native/
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:APP_DIR
+          ./scripts/Publish-Windows.ps1
+          if (-not (Test-Path "./publish/win-x64/TinyASR.Desktop.exe")) {
+            throw "TinyASR.Desktop.exe was not created."
+          }
+          Compress-Archive -Path "./publish/win-x64/*" -DestinationPath "$env:GITHUB_WORKSPACE/TinyASR-Desktop-win-x64.zip" -Force
 
-      - name: Publish WPF application
-        shell: pwsh
-        run: |
-          dotnet publish ./TinyASR.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
-
-      - name: Upload portable build
+      - name: Upload portable Windows build
         uses: actions/upload-artifact@v4
         with:
           name: TinyASR-Desktop-win-x64
-          path: publish/win-x64/
+          path: TinyASR-Desktop-win-x64.zip
           if-no-files-found: error
           retention-days: 14
