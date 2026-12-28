@@ -18,10 +18,14 @@ jobs:
       - name: Extract application source
         shell: pwsh
         run: |
-          if (-not (Test-Path "./TinyASR-Desktop-source.zip")) {
-            throw "TinyASR-Desktop-source.zip is missing from the repository root."
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path "./TinyASR-Desktop-source.tar.gz.b64")) {
+            throw "TinyASR-Desktop-source.tar.gz.b64 is missing from the repository root."
           }
-          Expand-Archive -Path "./TinyASR-Desktop-source.zip" -DestinationPath "./source" -Force
+          $encoded = (Get-Content "./TinyASR-Desktop-source.tar.gz.b64" -Raw).Trim()
+          [IO.File]::WriteAllBytes("$env:TEMP/TinyASR-Desktop-source.tar.gz", [Convert]::FromBase64String($encoded))
+          New-Item -ItemType Directory -Force "./source" | Out-Null
+          tar -xzf "$env:TEMP/TinyASR-Desktop-source.tar.gz" -C "./source"
           $app = "./source/TinyASR-Desktop"
           if (-not (Test-Path "$app/TinyASR.Desktop.csproj")) {
             throw "The project file was not found inside the source archive."
