@@ -58,6 +58,19 @@ jobs:
         with:
           arch: x64
 
+      - name: Inspect keyboard hook implementation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = Get-ChildItem -Path $env:APP_DIR -Recurse -Filter "*.cs"
+          foreach ($file in $files) {
+            $source = Get-Content $file.FullName -Raw
+            if ($source -match "SetWindowsHookEx|UnhookWindowsHookEx|keybd_event|SendInput|GetAsyncKeyState|RegisterHotKey|VK_RCONTROL|VK_CONTROL|WH_KEYBOARD_LL|ControlKey|KeyInterop") {
+              Write-Host "===== $($file.FullName) ====="
+              Write-Host $source
+            }
+          }
+
       - name: Build native TinyASR and publish application
         shell: pwsh
         run: |
