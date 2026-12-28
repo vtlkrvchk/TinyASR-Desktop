@@ -1,0 +1,47 @@
+name: Windows x64 build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build TinyASR native library
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/dkaraush/tinyasr.git tinyasr-src
+          cargo build --release --features c-api --manifest-path tinyasr-src/Cargo.toml --target x86_64-pc-windows-msvc
+          New-Item -ItemType Directory -Force native | Out-Null
+          Copy-Item tinyasr-src/target/x86_64-pc-windows-msvc/release/tinyasr.dll native/
+
+      - name: Publish WPF application
+        shell: pwsh
+        run: |
+          dotnet publish ./TinyASR.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: TinyASR-Desktop-win-x64
+          path: publish/win-x64/
+          if-no-files-found: error
+          retention-days: 14
