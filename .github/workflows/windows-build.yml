@@ -15,17 +15,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract application source
+      - name: Reassemble and extract application source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if (-not (Test-Path "./TinyASR-Desktop-source.tar.gz.b64")) {
-            throw "TinyASR-Desktop-source.tar.gz.b64 is missing from the repository root."
+          $parts = @(
+            "TinyASR-Desktop-source.tar.gz.b64",
+            "TinyASR-Desktop-source.part2.b64",
+            "TinyASR-Desktop-source.part3.b64"
+          )
+          foreach ($part in $parts) {
+            if (-not (Test-Path "./$part")) { throw "Missing source archive segment: $part" }
           }
-          $encoded = (Get-Content "./TinyASR-Desktop-source.tar.gz.b64" -Raw).Trim()
-          [IO.File]::WriteAllBytes("$env:TEMP/TinyASR-Desktop-source.tar.gz", [Convert]::FromBase64String($encoded))
+          $encoded = (($parts | ForEach-Object { (Get-Content "./$_" -Raw).Trim() }) -join '')
+          $archive = "$env:TEMP/TinyASR-Desktop-source.tar.gz"
+          [IO.File]::WriteAllBytes($archive, [Convert]::FromBase64String($encoded))
           New-Item -ItemType Directory -Force "./source" | Out-Null
-          tar -xzf "$env:TEMP/TinyASR-Desktop-source.tar.gz" -C "./source"
+          tar -xzf $archive -C "./source"
           $app = "./source/TinyASR-Desktop"
           if (-not (Test-Path "$app/TinyASR.Desktop.csproj")) {
             throw "The project file was not found inside the source archive."
