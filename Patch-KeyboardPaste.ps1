@@ -11,13 +11,7 @@ if (-not (Test-Path $sourcePath)) {
 
 $source = [IO.File]::ReadAllText($sourcePath)
 
-$oldUnion = @'
-    [StructLayout(LayoutKind.Explicit)]
-    private struct InputUnion
-    {
-        [FieldOffset(0)] public KeyboardInput Keyboard;
-    }
-'@
+$unionPattern = '(?s)\[StructLayout\(LayoutKind\.Explicit\)\]\s*private struct InputUnion\s*\{\s*\[FieldOffset\(0\)\]\s*public KeyboardInput Keyboard;\s*\}'
 
 $newUnion = @'
     // INPUT is a union of MOUSEINPUT, KEYBDINPUT and HARDWAREINPUT.
@@ -42,10 +36,11 @@ $newUnion = @'
 '@
 
 if (-not $source.Contains('private struct MouseInput')) {
-    if (-not $source.Contains($oldUnion)) {
+    $updated = [regex]::Replace($source, $unionPattern, $newUnion.Trim())
+    if ($updated -eq $source) {
         throw 'Не удалось найти исходную структуру InputUnion. Патч остановлен, исходник не изменён.'
     }
-    $source = $source.Replace($oldUnion, $newUnion)
+    $source = $updated
 }
 
 $pastePattern = '(?s)    private bool PasteToTarget\(string text\)\s*\{.*?\n    \}\s*\n\s*    private static NativeInput KeyInput'
