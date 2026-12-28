@@ -36,6 +36,7 @@ jobs:
           if (-not (Test-Path "$app/TinyASR.Desktop.csproj")) {
             throw "The project file was not found inside the source archive."
           }
+          Copy-Item "./ModelInstaller.cs" "$app/Services/ModelInstaller.cs" -Force
           "APP_DIR=$((Resolve-Path $app).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Set up Rust
